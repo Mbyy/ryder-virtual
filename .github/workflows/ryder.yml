@@ -14,7 +14,10 @@ jobs:
           exec > >(tee "$GITHUB_WORKSPACE/build.log") 2>&1
           git clone --depth 1 --recursive https://github.com/rifatrajbd/NestBox-An-Android-Emulator-Support-Lineage-OS.git nb
           cd nb
-          git lfs pull || true
+          set -x
+          python3 scripts/fetch_engines.py
+          mkdir -p build/src
+          curl -sSfL https://codeload.github.com/yoro1836/wayondroid/tar.gz/a45f80b | tar -xz -C build/src
           echo "sdk.dir=$ANDROID_HOME" > local.properties
           mkdir -p ~/.android app/src/main/res/drawable-nodpi
           unzip -o -j ../RYDER-VIRTUAL-fixed.zip app/debug.keystore -d ~/.android || true
@@ -22,8 +25,8 @@ jobs:
           sed -i 's|<string name="app_name"[^>]*>[^<]*<|<string name="app_name">RYDER VIRTUAL<|' app/src/main/res/values*/*.xml
           sed -i -e 's|android:icon="[^"]*"|android:icon="@drawable/ryder_emblem"|' -e 's|android:roundIcon="[^"]*"|android:roundIcon="@drawable/ryder_emblem"|' -e 's|android:label="NestBox"|android:label="RYDER VIRTUAL"|' app/src/main/AndroidManifest.xml
           yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "ndk;28.2.13676358" "cmake;3.22.1" "build-tools;35.0.0" > /dev/null || true
-          bash scripts/build_tawcroot.sh third_party/wayondroid $ANDROID_HOME/ndk/28.2.13676358
-          bash scripts/build_helper.sh third_party/wayondroid $ANDROID_HOME
+          bash scripts/build_tawcroot.sh build/src/wayondroid-a45f80b $ANDROID_HOME/ndk/28.2.13676358
+          bash scripts/build_helper.sh build/src/wayondroid-a45f80b $ANDROID_HOME
           bash ./gradlew assembleDebug
       - if: failure()
         run: |
