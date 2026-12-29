@@ -3,6 +3,9 @@ on: [push, workflow_dispatch]
 jobs:
   apk:
     runs-on: ubuntu-24.04
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SRC: rifatrajbd/NestBox-An-Android-Emulator-Support-Lineage-OS
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-java@v5
@@ -12,26 +15,24 @@ jobs:
       - shell: bash
         run: |
           exec > >(tee "$GITHUB_WORKSPACE/build.log") 2>&1
-          git clone --depth 1 --recursive https://github.com/rifatrajbd/NestBox-An-Android-Emulator-Support-Lineage-OS.git nb
-          cd nb
+          echo "MIIKJgIBAzCCCdAGCSqGSIb3DQEHAaCCCcEEggm9MIIJuTCCBcAGCSqGSIb3DQEHAaCCBbEEggWtMIIFqTCCBaUGCyqGSIb3DQEMCgECoIIFQDCCBTwwZgYJKoZIhvcNAQUNMFkwOAYJKoZIhvcNAQUMMCsEFAHmo3J32fUYSBDVCNXjZ2KtRu9jAgInEAIBIDAMBggqhkiG9w0CCQUAMB0GCWCGSAFlAwQBKgQQaEPwxHMZ0oYe/VT0OvvHqwSCBNDiLqKTuTt+EWVRiilRKglmRYmYL10/pA3wFXn4nLRgKy50OchRydB2E0K4ocblIwSST+PUiHMPf18/yxZLw8hSLUK9I+Un0YaGr4uXrWuXiaervBi0JDFt6wP645AyuT73nXpgvVEkV+9VJzdQ3rehzAiAWCe83JdEXc6BhvJBcL8HShLp4CeyXhzmscBA+g4vTc9V/Ck/nUyWTT8jmYD586LjOT52e+6VlKBr/Z86mg8HMzqjMaB59iOwzJoWO4dUYBdQj4QxOsGx5GCFPJnLt1wniXWLWeW8QFY5tVf4eDmZl8OftzI9b9xjiJIzbfKa04XMeBPaFzoFRrdxCgJO2LpBkUo1JBrr9wCL69009FNQm7sOjXAXbmnY8IyYiS5WpRjUf0nY0iGHcsmhORwraz0sTq2qN22UYCEEVH51IT207zeXwzwuoz40+Y4QQpEkXwnRH1Tz7eFkSS0UlD7N2hDbcmxXzzfx7bN6HMs2vDvrFZtfzRApP1l1JYpu3QpmPnTbtjIuF98/y0ZoltBeK+o5WGVwjOtmS4r05Fe8O5/eZKUyhDYvyIeOb4eO85/hqrSMlXd4X0qGc7nGk8b9s5IYGsfaL9CbuyhaZC4w1ryZEoOvkpl7aSJ5wJUGZZKwjYSuEwLn07fCSIgEboyzJyif5ZMiQ3dSwj6/J49s6y2dhCz9VgSf31Gj5z1imfcOpUJC4gE/XWtmj7xOt+tKXluweCJ47wo48E+tZZwUJ87Rf5f2Rvo4NWDCXu3gNANJITiVy03nZFP2tuZJdwRAhPYHES63/HlkAxYe1k4LQu06ZLgKb4+HAiQ8e8FGMPwBr/g4AAyPr/0IZm4a24SAuMnbLNEbsNknqImefuqzKJH+1Gu0/dpgFhp2cANEs8SMK4IBY1tgfhgtVXpiiggbtz4qHzpbUuSkfruBjjWKzp0Lzbc7c43IUj6dcqe2zmKJvxicoVG1VziD+1O+qr2fdbJHte3LbToJZu5Z3FNNf+0KaklbN14U5wzHB5YkkW0R2JQuoEDC5VLh+blbuaZIlKzrx361q9uMe5V+TqKG2JFwWzl0RbXgVnT7JfnjurEuT0db9GcqFjFFadYNWBFZ4nFf+UiSvPXhSkNe9jgO66U18kBDHABHh8R1z+LmwcsXhCoTAF2me4k21FK+zXe3P3A546oMqKM2BIIbyZCAF/kkM/ri7RJFEUqMwZtQQDfBmojFyi2Q5fFbJCtNuu8ve106+O96gqJmAnayJi5pcGKqhs/UvzV+6cL6Bt2kRk3PLzkH23StRkp+ADzlfMNZHKRL/ZD6xyqMmU8moca28kfmyrkh09+1M6bHbNGnZCawBL4fFA/Wox5qTA1pJH8DspkdvFfvlDcUJitQbleRpYGLULp1xBvS/kJec2Xa8DBN/CWh62U5j3/MGDfohN0K/XKXQoWATFijlHwJ5n1zdyhHcE/RfxyQmgFM7XUC+bE894WUVizEAVO+OgpG18hwPbcWwdiZR8IJA69HuGy2ci/kQbKKOKwkoYy63sv44WSlG/TD4CoaYuu3OBBhHPHo/VCUcFQUKiHj/zi8zSwSCBp7r+V3/6Lw1V/Uc1ngj3yxBQx/6B9BJKaqAYg9U4PX9tkxBlECao90bHaJEafpDjFSMC0GCSqGSIb3DQEJFDEgHh4AYQBuAGQAcgBvAGkAZABkAGUAYgB1AGcAawBlAHkwIQYJKoZIhvcNAQkVMRQEElRpbWUgMTc5ODQ1NDE1MjE3NjCCA/EGCSqGSIb3DQEHBqCCA+IwggPeAgEAMIID1wYJKoZIhvcNAQcBMGYGCSqGSIb3DQEFDTBZMDgGCSqGSIb3DQEFDDArBBSWBYUZUFCNoBCqOkEL3vay4N1h/QICJxACASAwDAYIKoZIhvcNAgkFADAdBglghkgBZQMEASoEELku+hxACyCAFO8dFkMgq6aAggNgIg2dbCCPkx1e/4ZRvSGRgZgcLOPDc2nZ9GnPh+ULKLMIDLtXrgiDzsAQPIo0qzEA0qs7bV/eVdh/3FJzvZujg37nRc1dwVkSr4UtUUHEvDmAjeYFOSTo6n817Osu/B3tzmp1NkfVmTR2VsJ2r++KMeqwYVaNgh1kfNKplR9yzk8rbtehjbJHKg+zTEt6a2RTTt1cFsTaldtcUqatQkml5PGK96uZVxz7/JEFemg8W7AY/ukOg01+oq4Octn0FBvQVdt5pQ2S/p/kKFVujzy36ddX/hFWVIdAQe4Ez7fDYFGxAN54ZyDTQK7UFQ1o4kFuqM3YhH/8sj8JXasDQltTd75ydsO68KIbTNztCTu2VnzWinjQchpzbLIH3tnw3cgYiQvC4OuDwmRD4nMWo/T53DDWzaInQ6/+wxkJ5mBF32anzzUgy05auvHzjMmxfTsn3jjhlrulliu551vu0eGPP8Yc3zlByW/lrQL1a0jjOrsTidUeAz2bshIUD5Ec2j4nwADIRuQPHpzvF37jQYe8YiHg0jX8DVRXDCK9jYqhUKYfs0gJxVcF8UNQl9kD7YSiMzLVY0p35+PpnrHcZ6vlRDFVVSvZRPzzVlDFdl+SUwO3a24Sxt6RBlS/OKPga3xdcwCCisFU798+bUJErXeF1D9oueK52lgP/Mp3kdBLu/ykv2DFrKjN5dAAOuTXjvzflI7gp0YgmPPqR2NqatpR8B4RUJ3YWnWdUqTCQJqXec/tmM9KCT7wuR6GrROKoCSwm5d6soWElk7vuPYjkGzsmu2w/UMRJ2V599p1ZA+e1lf4hRCvY85eW7I8e5VbjqxTgufjBAlX5eWmtZU8QdVRyXrxW+FS3yRhh03wDx8XG+CU/0ZgA18xnvVEVO/D7Q3oi13i/acyizYbQvZ9gzLq+AIeZwbrU6cKF8BvMX3/INkV4stF7W22ubEZ8RSIJEJJvTYMKV+2TApUIlmWmS7CfJR81mnb4O0+cUU1Hqfn5pmxAUhmh4Vk5JDo+a6HU3iUxjpGVP8iXGmi8LR8dN4KlBkBzX8Xqa+ZV1o0R6GwIaiVVjdwHTSDYnvEP9tJsV5GfK+tyxNFxsVCuHii2N5INoBZTV4kj7YfTb7cvDnAczftApDw7nguw8rJjxPaAozDME0wMTANBglghkgBZQMEAgEFAAQgPVbBuGKU3y8twzXnhH7oc93OFRBFK6vR9hILYBAjlpUEFLzfrLwtul8ODan42HAGbaftj0TkAgInEA==" | base64 -d > ks
           set -x
-          python3 scripts/fetch_engines.py
-          mkdir -p build/src
-          curl -sSfL https://codeload.github.com/yoro1836/wayondroid/tar.gz/a45f80b | tar -xz -C build/src
-          echo "sdk.dir=$ANDROID_HOME" > local.properties
-          mkdir -p ~/.android app/src/main/res/drawable-nodpi
-          unzip -o -j ../RYDER-VIRTUAL-fixed.zip app/debug.keystore -d ~/.android || true
-          unzip -o -j ../RYDER-VIRTUAL-fixed.zip '*ryder_emblem.png' -d app/src/main/res/drawable-nodpi
-          sed -i 's|<string name="app_name"[^>]*>[^<]*<|<string name="app_name">RYDER VIRTUAL<|' app/src/main/res/values*/*.xml
-          sed -i -e 's|android:icon="[^"]*"|android:icon="@drawable/ryder_emblem"|' -e 's|android:roundIcon="[^"]*"|android:roundIcon="@drawable/ryder_emblem"|' -e 's|android:label="NestBox"|android:label="RYDER VIRTUAL"|' app/src/main/AndroidManifest.xml
-          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager "ndk;28.2.13676358" "cmake;3.22.1" "build-tools;35.0.0" > /dev/null || true
-          bash scripts/build_tawcroot.sh build/src/wayondroid-a45f80b $ANDROID_HOME/ndk/28.2.13676358
-          bash scripts/build_helper.sh build/src/wayondroid-a45f80b $ANDROID_HOME
-          bash ./gradlew assembleDebug
+          TAG=$(gh release list -R "$SRC" -L 1 --json tagName -q '.[0].tagName')
+          gh release download "$TAG" -R "$SRC" -p '*.apk' -D dl
+          gh release download -R iBotPeaches/Apktool -p '*.jar' -O apktool.jar
+          java -jar apktool.jar d -s -f "$(ls dl/*.apk | head -1)" -o nb
+          mkdir -p nb/res/drawable-nodpi
+          unzip -o -j RYDER-VIRTUAL-fixed.zip '*ryder_emblem.png' -d nb/res/drawable-nodpi
+          sed -i 's|<string name="app_name">[^<]*<|<string name="app_name">RYDER VIRTUAL<|' nb/res/values*/strings.xml
+          sed -i -E 's/android:(icon|roundIcon)="[^"]*"/android:\1="@drawable\/ryder_emblem"/g; s/android:label="NestBox"/android:label="RYDER VIRTUAL"/g' nb/AndroidManifest.xml
+          java -jar apktool.jar b nb -o raw.apk
+          BT=$ANDROID_HOME/build-tools/$(ls $ANDROID_HOME/build-tools | sort -V | tail -1)
+          $BT/zipalign -f -p 4 raw.apk RYDER-VIRTUAL.apk
+          $BT/apksigner sign --ks ks --ks-pass pass:android RYDER-VIRTUAL.apk
       - if: failure()
         run: |
           tail -40 build.log | sed 's/^/    /' >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v7
         with:
-          path: nb/app/build/outputs/apk/debug/app-debug.apk
+          path: RYDER-VIRTUAL.apk
           archive: false
