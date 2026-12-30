@@ -20,12 +20,180 @@ jobs:
           TAG=$(gh release list -R "$SRC" -L 1 --json tagName -q '.[0].tagName')
           gh release download "$TAG" -R "$SRC" -p '*.apk' -D dl
           gh release download -R iBotPeaches/Apktool -p '*.jar' -O apktool.jar
-          java -jar apktool.jar d -s -f "$(ls dl/*.apk | head -1)" -o nb
+          java -jar apktool.jar d -f "$(ls dl/*.apk | head -1)" -o nb
           mkdir -p nb/res/drawable-nodpi
           unzip -o -j RYDER-VIRTUAL-fixed.zip '*ryder_emblem.png' -d nb/res/drawable-nodpi
           sed -i 's|<string name="app_name">[^<]*<|<string name="app_name">RYDER VIRTUAL<|' nb/res/values*/strings.xml
           sed -i -E 's/android:(icon|roundIcon)="[^"]*"/android:\1="@drawable\/ryder_emblem"/g; s/android:label="NestBox"/android:label="RYDER VIRTUAL"/g' nb/AndroidManifest.xml
+          cat > recolor.py << 'PY'
+          import re, glob, os, colorsys
+          CYAN, VIOLET, NAVY = 0x56E5F2, 0xB47BFF, 0x070B15
+          rgb = lambda c: (((c>>16)&255)/255, ((c>>8)&255)/255, (c&255)/255)
+          hue = lambda c: colorsys.rgb_to_hsv(*rgb(c))[0]
+          n = 0
+          def fix(m):
+              global n
+              c = int(m.group(2), 16)
+              h, s, v = colorsys.rgb_to_hsv(*rgb(c))
+              d = h * 360
+              if v < 0.22: h, s = hue(NAVY), max(s, 0.55)
+              elif s > 0.2 and 75 <= d < 250: h = hue(CYAN)
+              elif s > 0.2 and 250 <= d < 330: h = hue(VIOLET)
+              else: return m.group(0)
+              r, g, b = (round(x * 255) for x in colorsys.hsv_to_rgb(h, s, v))
+              new = 0xFF000000 | r << 16 | g << 8 | b
+              n += new != c
+              return '%s0x%08xL' % (m.group(1), new)
+          skip = ('androidx/', 'android/', 'kotlin/', 'kotlinx/', 'com/google/', 'com/android/', 'org/', 'io/')
+          for f in glob.glob('nb/smali*/**/*.smali', recursive=True):
+              if f.split('/', 2)[2].startswith(skip): continue
+              t = open(f).read()
+              u = re.sub(r'(const-wide(?:/32)?\s+[vp]\d+, )0x(ff[0-9a-f]{6})L', fix, t, flags=re.I)
+              if u != t: open(f, 'w').write(u)
+          open(os.environ['GITHUB_STEP_SUMMARY'], 'a').write('RYDER colors changed: %d\n' % n)
+          PY
+          python3 recolor.py
+          mkdir -p src dexout out
+          cat > src/RyderMenu.java << 'J'
+          package ryder.menu;
+          import android.app.*;
+          import android.content.*;
+          import android.content.res.Configuration;
+          import android.database.Cursor;
+          import android.graphics.drawable.GradientDrawable;
+          import android.media.AudioManager;
+          import android.net.Uri;
+          import android.os.*;
+          import android.view.*;
+          import android.widget.*;
+          public class RyderMenu extends ContentProvider implements Application.ActivityLifecycleCallbacks, Runnable {
+            private final Handler h = new Handler(Looper.getMainLooper());
+            private Activity cur;
+            private LinearLayout menu;
+            public boolean onCreate() { ((Application) getContext().getApplicationContext()).registerActivityLifecycleCallbacks(this); return true; }
+            public void run() {
+              if (cur == null) return;
+              if (!hasScreen(cur.getWindow().getDecorView())) detach(); else if (menu == null) attach(cur);
+              h.postDelayed(this, 1000);
+            }
+            private boolean hasScreen(View v) {
+              if (v instanceof SurfaceView || v instanceof TextureView) return v.getHeight() > v.getRootView().getHeight() / 2;
+              if (v instanceof ViewGroup) for (int i = 0; i < ((ViewGroup) v).getChildCount(); i++) if (hasScreen(((ViewGroup) v).getChildAt(i))) return true;
+              return false;
+            }
+            private void attach(final Activity a) {
+              menu = new LinearLayout(a);
+              final LinearLayout bar = new LinearLayout(a);
+              bar.setBackground(shape()); bar.setVisibility(View.GONE);
+              final AudioManager am = (AudioManager) a.getSystemService(Context.AUDIO_SERVICE);
+              add(bar, "\u25C0", v -> a.onBackPressed());
+              add(bar, "\uD83D\uDD09", v -> am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_LOWER, AudioManager.FLAG_SHOW_UI));
+              add(bar, "\uD83D\uDD0A", v -> am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_RAISE, AudioManager.FLAG_SHOW_UI));
+              add(bar, "\u27F3", v -> a.setRequestedOrientation(a.getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE ? 1 : 6));
+              add(bar, "\uD83D\uDCC1", v -> a.startActivity(new Intent(a, PickActivity.class)));
+              add(bar, "\u2302", v -> a.moveTaskToBack(true));
+              TextView fab = button(a, "R", 0xFF56E5F2);
+              fab.setBackground(shape());
+              fab.setOnClickListener(v -> bar.setVisibility(bar.getVisibility() == View.GONE ? View.VISIBLE : View.GONE));
+              fab.setOnTouchListener(new View.OnTouchListener() {
+                float x, y, ox, oy; boolean moved;
+                public boolean onTouch(View v, MotionEvent e) {
+                  int act = e.getActionMasked();
+                  if (act == MotionEvent.ACTION_DOWN) { x = e.getRawX(); y = e.getRawY(); ox = menu.getTranslationX(); oy = menu.getTranslationY(); moved = false; }
+                  else if (act == MotionEvent.ACTION_MOVE) {
+                    if (Math.abs(e.getRawX() - x) + Math.abs(e.getRawY() - y) > 20) moved = true;
+                    if (moved) { menu.setTranslationX(ox + e.getRawX() - x); menu.setTranslationY(oy + e.getRawY() - y); }
+                  } else if (act == MotionEvent.ACTION_UP && !moved) v.performClick();
+                  return true;
+                }
+              });
+              menu.addView(fab); menu.addView(bar);
+              a.addContentView(menu, new FrameLayout.LayoutParams(-2, -2));
+              menu.setTranslationX(20); menu.setTranslationY(220);
+            }
+            private void detach() { if (menu != null && menu.getParent() != null) ((ViewGroup) menu.getParent()).removeView(menu); menu = null; }
+            private static TextView button(Context c, String s, int color) {
+              TextView t = new TextView(c);
+              int size = (int) (44 * c.getResources().getDisplayMetrics().density);
+              t.setText(s); t.setTextColor(color); t.setTextSize(20); t.setGravity(Gravity.CENTER);
+              t.setMinWidth(size); t.setMinHeight(size);
+              return t;
+            }
+            private void add(LinearLayout bar, String s, View.OnClickListener l) { TextView t = button(bar.getContext(), s, 0xFFEAF3FF); t.setOnClickListener(l); bar.addView(t); }
+            private static GradientDrawable shape() { GradientDrawable g = new GradientDrawable(); g.setColor(0xF2070B15); g.setCornerRadius(70); g.setStroke(3, 0xFFB47BFF); return g; }
+            public void onActivityResumed(Activity a) { cur = a; h.removeCallbacks(this); h.post(this); }
+            public void onActivityPaused(Activity a) { if (a == cur) { h.removeCallbacks(this); detach(); cur = null; } }
+            public void onActivityCreated(Activity a, Bundle b) {}
+            public void onActivityStarted(Activity a) {}
+            public void onActivityStopped(Activity a) {}
+            public void onActivitySaveInstanceState(Activity a, Bundle b) {}
+            public void onActivityDestroyed(Activity a) {}
+            public Cursor query(Uri u, String[] p, String s, String[] a, String o) { return null; }
+            public String getType(Uri u) { return null; }
+            public Uri insert(Uri u, ContentValues v) { return null; }
+            public int delete(Uri u, String s, String[] a) { return 0; }
+            public int update(Uri u, ContentValues v, String s, String[] a) { return 0; }
+          }
+          J
+          cat > src/PickActivity.java << 'J'
+          package ryder.menu;
+          import android.app.Activity;
+          import android.content.*;
+          import android.database.Cursor;
+          import android.net.Uri;
+          import android.os.*;
+          import android.widget.Toast;
+          import java.io.*;
+          public class PickActivity extends Activity {
+            protected void onCreate(Bundle b) {
+              super.onCreate(b);
+              if (b == null) startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true), 1);
+            }
+            protected void onActivityResult(int req, int res, Intent data) {
+              if (res != RESULT_OK || data == null) { finish(); return; }
+              final ClipData clip = data.getClipData();
+              final Uri one = data.getData();
+              new Thread(() -> {
+                String msg;
+                try {
+                  File dir = new File(Environment.getExternalStorageDirectory(), "Nestbox");
+                  dir.mkdirs();
+                  int n = clip == null ? 1 : clip.getItemCount();
+                  for (int i = 0; i < n; i++) copy(clip == null ? one : clip.getItemAt(i).getUri(), dir);
+                  msg = n + " file(s) sent. In the VM open /sdcard/Host";
+                } catch (Exception e) { msg = "Failed: " + e.getMessage(); }
+                final String m = msg;
+                runOnUiThread(() -> { Toast.makeText(this, m, Toast.LENGTH_LONG).show(); finish(); });
+              }).start();
+            }
+            private void copy(Uri u, File dir) throws IOException {
+              String name = "file";
+              try (Cursor c = getContentResolver().query(u, new String[] {"_display_name"}, null, null, null)) {
+                if (c != null && c.moveToFirst()) name = c.getString(0);
+              }
+              try (InputStream in = getContentResolver().openInputStream(u); OutputStream out = new FileOutputStream(new File(dir, new File(name).getName()))) {
+                byte[] buf = new byte[65536];
+                for (int r; (r = in.read(buf)) > 0; ) out.write(buf, 0, r);
+              }
+            }
+          }
+          J
+          AJ=$ANDROID_HOME/platforms/$(ls $ANDROID_HOME/platforms | sort -V | tail -1)/android.jar
+          D8=$ANDROID_HOME/build-tools/$(ls $ANDROID_HOME/build-tools | sort -V | tail -1)/d8
+          if javac -nowarn -encoding utf-8 -source 1.8 -target 1.8 -cp $AJ -d out src/*.java && $D8 --lib $AJ --min-api 29 --output dexout out/ryder/menu/*.class; then
+            sed -i 's|</application>|<provider android:name="ryder.menu.RyderMenu" android:authorities="app.nbox.rydermenu" android:exported="false"/><activity android:name="ryder.menu.PickActivity" android:exported="false" android:theme="@android:style/Theme.Translucent.NoTitleBar"/></application>|' nb/AndroidManifest.xml
+            echo 'RYDER menu added' >> "$GITHUB_STEP_SUMMARY"
+            grep -oE '<activity[^>]*' nb/AndroidManifest.xml | grep -oE 'android:(name|process)="[^"]*"' | sed 's/^/    /' >> "$GITHUB_STEP_SUMMARY" || true
+          else
+            echo 'RYDER menu FAILED' >> "$GITHUB_STEP_SUMMARY"
+            sleep 2; tail -20 "$GITHUB_WORKSPACE/build.log" | sed 's/^/    /' >> "$GITHUB_STEP_SUMMARY"
+          fi
           java -jar apktool.jar b nb -o raw.apk
+          if [ -f dexout/classes.dex ]; then
+            N=$(unzip -l raw.apk | grep -cE ' classes[0-9]*[.]dex$')
+            cp dexout/classes.dex classes$((N+1)).dex
+            zip -q raw.apk classes$((N+1)).dex
+          fi
           BT=$ANDROID_HOME/build-tools/$(ls $ANDROID_HOME/build-tools | sort -V | tail -1)
           $BT/zipalign -f -p 4 raw.apk RYDER-VIRTUAL.apk
           $BT/apksigner sign --ks ks --ks-pass pass:android RYDER-VIRTUAL.apk
