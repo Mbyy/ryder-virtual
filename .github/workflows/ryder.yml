@@ -58,81 +58,124 @@ jobs:
           package ryder.menu;
           import android.app.*;
           import android.content.*;
-          import android.content.res.Configuration;
           import android.database.Cursor;
+          import android.graphics.*;
           import android.graphics.drawable.GradientDrawable;
           import android.media.AudioManager;
           import android.net.Uri;
           import android.os.*;
           import android.view.*;
           import android.widget.*;
+          import java.io.*;
           public class RyderMenu extends ContentProvider implements Application.ActivityLifecycleCallbacks, Runnable {
-            private final Handler h = new Handler(Looper.getMainLooper());
-            private Activity cur;
-            private LinearLayout menu;
-            public boolean onCreate() { ((Application) getContext().getApplicationContext()).registerActivityLifecycleCallbacks(this); return true; }
-            public void run() {
-              if (cur == null) return;
-              if (!hasScreen(cur.getWindow().getDecorView())) detach(); else if (menu == null) attach(cur);
-              h.postDelayed(this, 1000);
+            static final int BG=0xF2070B15, CARD=0xFF111C30, CYAN=0xFF56E5F2, VIOLET=0xFFB47BFF, TXT=0xFFEAF3FF, MUTED=0xFF8FA3BF;
+            private final Handler h=new Handler(Looper.getMainLooper());
+            private Activity cur; private View screen; private FrameLayout root; private float d;
+            public boolean onCreate(){ ((Application)getContext().getApplicationContext()).registerActivityLifecycleCallbacks(this); return true; }
+            public void run(){ if(cur==null)return; screen=find(cur.getWindow().getDecorView()); if(screen==null||cur.isInPictureInPictureMode())detach(); else if(root==null)attach(cur); h.postDelayed(this,1000); }
+            private View find(View v){
+              if((v instanceof SurfaceView||v instanceof TextureView)&&v.getHeight()>v.getRootView().getHeight()/2)return v;
+              if(v instanceof ViewGroup)for(int i=0;i<((ViewGroup)v).getChildCount();i++){View r=find(((ViewGroup)v).getChildAt(i)); if(r!=null)return r;}
+              return null;
             }
-            private boolean hasScreen(View v) {
-              if (v instanceof SurfaceView || v instanceof TextureView) return v.getHeight() > v.getRootView().getHeight() / 2;
-              if (v instanceof ViewGroup) for (int i = 0; i < ((ViewGroup) v).getChildCount(); i++) if (hasScreen(((ViewGroup) v).getChildAt(i))) return true;
-              return false;
+            private int dp(float v){return (int)(v*d);}
+            private GradientDrawable box(int color,float r,int stroke){GradientDrawable g=new GradientDrawable(); g.setColor(color); g.setCornerRadius(dp(r)); if(stroke!=0)g.setStroke(dp(1),stroke); return g;}
+            private TextView text(Context c,String s,int color,float size){TextView t=new TextView(c); t.setText(s); t.setTextColor(color); t.setTextSize(size); return t;}
+            private LinearLayout col(Context c){LinearLayout l=new LinearLayout(c); l.setOrientation(LinearLayout.VERTICAL); return l;}
+            static void toast(Context c,String s){Toast.makeText(c,s,Toast.LENGTH_LONG).show();}
+            private void send(float[] xs,float fy){
+              if(screen==null)return;
+              int[] at=new int[2]; screen.getLocationInWindow(at);
+              MotionEvent.PointerProperties[] pp=new MotionEvent.PointerProperties[xs.length];
+              MotionEvent.PointerCoords[] pc=new MotionEvent.PointerCoords[xs.length];
+              for(int i=0;i<xs.length;i++){pp[i]=new MotionEvent.PointerProperties(); pp[i].id=i; pp[i].toolType=1; pc[i]=new MotionEvent.PointerCoords(); pc[i].x=at[0]+screen.getWidth()*xs[i]; pc[i].y=at[1]+screen.getHeight()*fy; pc[i].pressure=1; pc[i].size=1;}
+              long t=SystemClock.uptimeMillis();
+              for(int i=0;i<xs.length;i++)fire(t,i==0?0:(5|i<<8),i+1,pp,pc);
+              for(int i=xs.length-1;i>=0;i--)fire(t,i==0?1:(6|i<<8),i+1,pp,pc);
             }
-            private void attach(final Activity a) {
-              menu = new LinearLayout(a);
-              final LinearLayout bar = new LinearLayout(a);
-              bar.setBackground(shape()); bar.setVisibility(View.GONE);
-              final AudioManager am = (AudioManager) a.getSystemService(Context.AUDIO_SERVICE);
-              add(bar, "\u25C0", v -> a.onBackPressed());
-              add(bar, "\uD83D\uDD09", v -> am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_LOWER, AudioManager.FLAG_SHOW_UI));
-              add(bar, "\uD83D\uDD0A", v -> am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_RAISE, AudioManager.FLAG_SHOW_UI));
-              add(bar, "\u27F3", v -> a.setRequestedOrientation(a.getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE ? 1 : 6));
-              add(bar, "\uD83D\uDCC1", v -> a.startActivity(new Intent(a, PickActivity.class)));
-              add(bar, "\u2302", v -> a.moveTaskToBack(true));
-              TextView fab = button(a, "R", 0xFF56E5F2);
-              fab.setBackground(shape());
-              fab.setOnClickListener(v -> bar.setVisibility(bar.getVisibility() == View.GONE ? View.VISIBLE : View.GONE));
-              fab.setOnTouchListener(new View.OnTouchListener() {
-                float x, y, ox, oy; boolean moved;
-                public boolean onTouch(View v, MotionEvent e) {
-                  int act = e.getActionMasked();
-                  if (act == MotionEvent.ACTION_DOWN) { x = e.getRawX(); y = e.getRawY(); ox = menu.getTranslationX(); oy = menu.getTranslationY(); moved = false; }
-                  else if (act == MotionEvent.ACTION_MOVE) {
-                    if (Math.abs(e.getRawX() - x) + Math.abs(e.getRawY() - y) > 20) moved = true;
-                    if (moved) { menu.setTranslationX(ox + e.getRawX() - x); menu.setTranslationY(oy + e.getRawY() - y); }
-                  } else if (act == MotionEvent.ACTION_UP && !moved) v.performClick();
-                  return true;
-                }
-              });
-              menu.addView(fab); menu.addView(bar);
-              a.addContentView(menu, new FrameLayout.LayoutParams(-2, -2));
-              menu.setTranslationX(20); menu.setTranslationY(220);
+            private void fire(long t,int act,int n,MotionEvent.PointerProperties[] pp,MotionEvent.PointerCoords[] pc){MotionEvent e=MotionEvent.obtain(t,t+20,act,n,pp,pc,0,0,1,1,0,0,InputDevice.SOURCE_TOUCHSCREEN,0); cur.getWindow().getDecorView().dispatchTouchEvent(e); e.recycle();}
+            private void card3(){send(new float[]{.3f,.5f,.7f},.5f);}
+            private void drawIcon(Canvas c,int t,int w){
+              Paint p=new Paint(1); p.setColor(TXT); p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(1.8f); p.setStrokeCap(Paint.Cap.ROUND);
+              c.scale(w/44f,w/44f); c.translate(10,10); Path s=new Path();
+              if(t==0){s.moveTo(15,5);s.lineTo(8,12);s.lineTo(15,19);}
+              else if(t==1){s.moveTo(4,11);s.lineTo(12,4);s.lineTo(20,11);s.lineTo(20,20);s.lineTo(4,20);s.close();}
+              else if(t==2)s.addRoundRect(5,5,19,19,3,3,Path.Direction.CW);
+              else if(t==3){s.addArc(4,5,20,21,-60,300);s.moveTo(12,2);s.lineTo(12,11);}
+              else if(t==4){s.moveTo(4,9);s.lineTo(8,9);s.lineTo(13,5);s.lineTo(13,19);s.lineTo(8,15);s.lineTo(4,15);s.close();s.addArc(11,8,19,16,-60,120);}
+              else if(t==5){s.addRoundRect(3,5,21,19,3,3,Path.Direction.CW);s.addRect(12,12,18,16,Path.Direction.CW);}
+              else{p.setStyle(Paint.Style.FILL);for(int x=6;x<=18;x+=6)c.drawCircle(x,12,1.8f,p);}
+              c.drawPath(s,p);
             }
-            private void detach() { if (menu != null && menu.getParent() != null) ((ViewGroup) menu.getParent()).removeView(menu); menu = null; }
-            private static TextView button(Context c, String s, int color) {
-              TextView t = new TextView(c);
-              int size = (int) (44 * c.getResources().getDisplayMetrics().density);
-              t.setText(s); t.setTextColor(color); t.setTextSize(20); t.setGravity(Gravity.CENTER);
-              t.setMinWidth(size); t.setMinHeight(size);
-              return t;
+            private void icon(LinearLayout bar,final int type,View.OnClickListener l){View v=new View(bar.getContext()){protected void onDraw(Canvas c){drawIcon(c,type,getWidth());}}; v.setOnClickListener(l); bar.addView(v,dp(44),dp(44));}
+            private void item(LinearLayout m,String s,int color,View.OnClickListener l){TextView t=text(m.getContext(),s,color,16); t.setPadding(dp(14),dp(12),dp(40),dp(12)); t.setOnClickListener(l); m.addView(t);}
+            private void attach(final Activity a){
+              d=a.getResources().getDisplayMetrics().density; root=new FrameLayout(a);
+              final LinearLayout panel=col(a); panel.setVisibility(View.GONE); panel.setGravity(Gravity.END);
+              LinearLayout bar=new LinearLayout(a); bar.setBackground(box(BG,32,VIOLET)); bar.setPadding(dp(6),dp(4),dp(6),dp(4));
+              final LinearLayout menu=col(a); menu.setBackground(box(BG,22,0x55FFFFFF)); menu.setVisibility(View.GONE); menu.setPadding(dp(8),dp(8),dp(8),dp(8));
+              icon(bar,0,v->send(new float[]{.227f},.972f));
+              icon(bar,1,v->send(new float[]{.5f},.972f));
+              icon(bar,2,v->send(new float[]{.776f},.972f));
+              icon(bar,3,v->{a.dispatchKeyEvent(new KeyEvent(0,26)); a.dispatchKeyEvent(new KeyEvent(1,26));});
+              View line=new View(a); line.setBackgroundColor(0x55FFFFFF); LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(dp(1),dp(24)); lp.gravity=Gravity.CENTER_VERTICAL; bar.addView(line,lp);
+              icon(bar,4,v->((AudioManager)a.getSystemService("audio")).adjustStreamVolume(3,0,1));
+              icon(bar,5,v->{panel.setVisibility(View.GONE); try{a.enterPictureInPictureMode(new PictureInPictureParams.Builder().build());}catch(Exception e){toast(a,"PiP not available");}});
+              icon(bar,6,v->menu.setVisibility(menu.getVisibility()==View.GONE?View.VISIBLE:View.GONE));
+              item(menu,"\u24D8   Details",TXT,v->{panel.setVisibility(View.GONE); card3();});
+              item(menu,"\u21C5   File Transfer",TXT,v->{panel.setVisibility(View.GONE); sheet(a);});
+              item(menu,"\u27F3   Rotate",TXT,v->a.setRequestedOrientation(a.getResources().getConfiguration().orientation==2?1:6));
+              item(menu,"\u25A0   Stop VM",0xFFFF7B72,v->{panel.setVisibility(View.GONE); card3(); toast(a,"Press Power off on the machine card");});
+              panel.addView(bar,-2,-2); panel.addView(menu,-2,-2);
+              TextView tab=text(a,"\u2039",CYAN,26); tab.setGravity(Gravity.CENTER); tab.setBackground(box(BG,14,VIOLET));
+              FrameLayout.LayoutParams tl=new FrameLayout.LayoutParams(dp(26),dp(64),Gravity.END|Gravity.TOP); tl.topMargin=a.getResources().getDisplayMetrics().heightPixels*2/5;
+              tab.setOnClickListener(v->{panel.setVisibility(panel.getVisibility()==View.GONE?View.VISIBLE:View.GONE); menu.setVisibility(View.GONE);});
+              root.addView(panel,new FrameLayout.LayoutParams(-2,-2,Gravity.CENTER)); root.addView(tab,tl);
+              a.addContentView(root,new FrameLayout.LayoutParams(-1,-1));
             }
-            private void add(LinearLayout bar, String s, View.OnClickListener l) { TextView t = button(bar.getContext(), s, 0xFFEAF3FF); t.setOnClickListener(l); bar.addView(t); }
-            private static GradientDrawable shape() { GradientDrawable g = new GradientDrawable(); g.setColor(0xF2070B15); g.setCornerRadius(70); g.setStroke(3, 0xFFB47BFF); return g; }
-            public void onActivityResumed(Activity a) { cur = a; h.removeCallbacks(this); h.post(this); }
-            public void onActivityPaused(Activity a) { if (a == cur) { h.removeCallbacks(this); detach(); cur = null; } }
-            public void onActivityCreated(Activity a, Bundle b) {}
-            public void onActivityStarted(Activity a) {}
-            public void onActivityStopped(Activity a) {}
-            public void onActivitySaveInstanceState(Activity a, Bundle b) {}
-            public void onActivityDestroyed(Activity a) {}
-            public Cursor query(Uri u, String[] p, String s, String[] a, String o) { return null; }
-            public String getType(Uri u) { return null; }
-            public Uri insert(Uri u, ContentValues v) { return null; }
-            public int delete(Uri u, String s, String[] a) { return 0; }
-            public int update(Uri u, ContentValues v, String s, String[] a) { return 0; }
+            private void card(LinearLayout s,String ic,String title,String sub,View.OnClickListener l){
+              Context c=s.getContext(); LinearLayout row=new LinearLayout(c); row.setBackground(box(CARD,18,0)); row.setPadding(dp(16),dp(14),dp(16),dp(14)); row.setGravity(Gravity.CENTER_VERTICAL);
+              row.addView(text(c,ic,CYAN,24),dp(42),-2);
+              LinearLayout m=col(c); m.addView(text(c,title,TXT,16)); m.addView(text(c,sub,MUTED,13));
+              row.addView(m,new LinearLayout.LayoutParams(0,-2,1)); row.addView(text(c,"\u203A",TXT,24));
+              row.setOnClickListener(l); LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2); p.topMargin=dp(10); s.addView(row,p);
+            }
+            private void sheet(final Activity a){
+              final Dialog dl=new Dialog(a,android.R.style.Theme_Translucent_NoTitleBar);
+              FrameLayout dim=new FrameLayout(a); dim.setBackgroundColor(0x99000000); dim.setOnClickListener(v->dl.dismiss());
+              LinearLayout s=col(a); s.setPadding(dp(20),dp(12),dp(20),dp(24)); s.setBackground(box(0xFF070B15,28,0)); s.setClickable(true);
+              View hd=new View(a); hd.setBackground(box(MUTED,3,0)); LinearLayout.LayoutParams hl=new LinearLayout.LayoutParams(dp(32),dp(4)); hl.gravity=Gravity.CENTER_HORIZONTAL; s.addView(hd,hl);
+              TextView ti=text(a,"File Transfer",TXT,22); ti.setTypeface(Typeface.DEFAULT_BOLD); ti.setPadding(0,dp(18),0,dp(2)); s.addView(ti);
+              s.addView(text(a,"Import or export between the host and this virtual machine",MUTED,14));
+              card(s,"\u2B22","Import Apps to VM","Pick APK files, then install them from /sdcard/Host",v->{dl.dismiss(); pick(a,"application/vnd.android.package-archive");});
+              card(s,"\u2913","Import Files to VM","Copy host files to /sdcard/Host in the VM",v->{dl.dismiss(); pick(a,"*/*");});
+              card(s,"\u2B22","Export Apps from VM","Save APKs in /sdcard/Host to the phone's Downloads",v->{dl.dismiss(); export(a,true);});
+              card(s,"\u2912","Export Files from VM","Save files in /sdcard/Host to the phone's Downloads",v->{dl.dismiss(); export(a,false);});
+              dim.addView(s,new FrameLayout.LayoutParams(-1,-2,Gravity.BOTTOM));
+              dl.setContentView(dim,new ViewGroup.LayoutParams(-1,-1)); dl.show();
+            }
+            private void pick(Activity a,String type){a.startActivity(new Intent(a,PickActivity.class).putExtra("t",type));}
+            private void export(final Activity a,final boolean apps){
+              new Thread(()->{ String msg;
+                try{ int n=0; File[] fs=new File(Environment.getExternalStorageDirectory(),"Nestbox").listFiles(); File out=Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
+                  if(fs!=null)for(File f:fs)if(f.isFile()&&f.getName().endsWith(".apk")==apps){java.nio.file.Files.copy(f.toPath(),new File(out,f.getName()).toPath(),java.nio.file.StandardCopyOption.REPLACE_EXISTING); n++;}
+                  msg=n==0?"Nothing yet. In the VM, put files in /sdcard/Host first":n+" saved to Downloads";
+                }catch(Exception e){msg="Failed: "+e.getMessage();}
+                final String m=msg; a.runOnUiThread(()->toast(a,m)); }).start();
+            }
+            private void detach(){if(root!=null&&root.getParent()!=null)((ViewGroup)root.getParent()).removeView(root); root=null;}
+            public void onActivityResumed(Activity a){cur=a; h.removeCallbacks(this); h.post(this);}
+            public void onActivityPaused(Activity a){if(a==cur&&!a.isInPictureInPictureMode()){h.removeCallbacks(this); detach(); cur=null;} else if(a==cur)detach();}
+            public void onActivityCreated(Activity a,Bundle b){}
+            public void onActivityStarted(Activity a){}
+            public void onActivityStopped(Activity a){}
+            public void onActivitySaveInstanceState(Activity a,Bundle b){}
+            public void onActivityDestroyed(Activity a){}
+            public Cursor query(Uri u,String[] p,String s,String[] a,String o){return null;}
+            public String getType(Uri u){return null;}
+            public Uri insert(Uri u,ContentValues v){return null;}
+            public int delete(Uri u,String s,String[] a){return 0;}
+            public int update(Uri u,ContentValues v,String s,String[] a){return 0;}
           }
           J
           cat > src/PickActivity.java << 'J'
@@ -147,7 +190,7 @@ jobs:
           public class PickActivity extends Activity {
             protected void onCreate(Bundle b) {
               super.onCreate(b);
-              if (b == null) startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*").putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true), 1);
+              if (b == null) startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(getIntent().getStringExtra("t")).putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true), 1);
             }
             protected void onActivityResult(int req, int res, Intent data) {
               if (res != RESULT_OK || data == null) { finish(); return; }
@@ -182,6 +225,7 @@ jobs:
           D8=$ANDROID_HOME/build-tools/$(ls $ANDROID_HOME/build-tools | sort -V | tail -1)/d8
           if javac -nowarn -encoding utf-8 -source 1.8 -target 1.8 -cp $AJ -d out src/*.java && $D8 --lib $AJ --min-api 29 --output dexout out/ryder/menu/*.class; then
             sed -i 's|</application>|<provider android:name="ryder.menu.RyderMenu" android:authorities="app.nbox.rydermenu" android:exported="false"/><activity android:name="ryder.menu.PickActivity" android:exported="false" android:theme="@android:style/Theme.Translucent.NoTitleBar"/></application>|' nb/AndroidManifest.xml
+            grep -q supportsPictureInPicture nb/AndroidManifest.xml || sed -i 's|android:name="app.nestbox.MainActivity"|android:name="app.nestbox.MainActivity" android:supportsPictureInPicture="true"|' nb/AndroidManifest.xml
             echo 'RYDER menu added' >> "$GITHUB_STEP_SUMMARY"
             grep -oE '<activity[^>]*' nb/AndroidManifest.xml | grep -oE 'android:(name|process)="[^"]*"' | sed 's/^/    /' >> "$GITHUB_STEP_SUMMARY" || true
           else
